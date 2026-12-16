@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "framer-motion";
@@ -59,6 +59,11 @@ export default function OnboardingPage() {
   const [fullName, setFullName] = useState(user?.fullName || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Clerk charge l'utilisateur après le premier rendu : on pré-remplit le nom dès qu'il arrive
+  useEffect(() => {
+    if (user?.fullName) setFullName((current) => current || user.fullName || "");
+  }, [user?.fullName]);
 
   const goNext = () => { setDirection(1); setStep((s) => s + 1); };
   const goPrev = () => { setDirection(-1); setStep((s) => s - 1); };

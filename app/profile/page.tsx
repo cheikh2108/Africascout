@@ -57,6 +57,8 @@ export default function ProfilePage() {
   const [showVideoForm, setShowVideoForm] = useState(false);
   const [videoTitle, setVideoTitle]       = useState("");
   const [pendingVideoUrl, setPendingVideoUrl] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     fullName: "", avatarUrl: "", age: 0,
@@ -67,8 +69,14 @@ export default function ProfilePage() {
 
   useEffect(() => {
     fetch("/api/profile")
-      .then((r) => r.json())
+      .then((r) => {
+        // Pas encore de compte en base : l'onboarding n'a pas été fait
+        if (r.status === 404) { router.replace("/onboarding"); throw new Error("onboarding"); }
+        if (!r.ok) throw new Error("profile");
+        return r.json();
+      })
       .then((data) => {
+        if (data.role === "PLAYER" && !data.playerProfile) { router.replace("/onboarding"); return; }
         setProfile(data);
         const p = data.playerProfile;
         const s = data.scoutProfile;
@@ -90,46 +98,83 @@ export default function ProfilePage() {
         });
         setLoading(false);
       })
-      .catch(() => router.push("/sign-in"));
+      .catch((e) => { if (e.message !== "onboarding") router.push("/sign-in"); });
   }, [router]);
 
+  const isPlayer = profile?.role === "PLAYER";
+  const isScout  = profile?.role === "SCOUT" || profile?.role === "AGENT";
+
   const handleSave = async () => {
-    setSaving(true);
-    await fetch("/api/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fullName:     form.fullName,
-        avatarUrl:    form.avatarUrl || null,
-        age:          Number(form.age),
-        position:     form.position,
-        country:      form.country,
-        region:       form.region || null,
-        club:         form.club || null,
-        bio:          form.bio || null,
+    setSaveError(null);
+
+    // On n'envoie que les champs du rôle : un scout n'a pas d'âge,
+    // et l'API refuse tout âge hors 10-50 (avant, l'âge 0 par défaut bloquait toute sauvegarde)
+    const body: Record<string, unknown> = {
+      fullName:  form.fullName,
+      avatarUrl: form.avatarUrl || null,
+    };
+    if (isPlayer) {
+      const age = Number(form.age);
+      if (age && (age < 10 || age > 50)) {
+        setSaveError("L'âge doit être compris entre 10 et 50 ans.");
+        return;
+      }
+      Object.assign(body, {
+        ...(age ? { age } : {}),
+        position: form.position,
+        country:  form.country,
+        region:   form.region || null,
+        club:     form.club || null,
+        bio:      form.bio || null,
         stats: {
           goals:   Number(form.goals),
           assists: Number(form.assists),
           matches: Number(form.matches),
           minutes: Number(form.minutes),
         },
+      });
+    }
+    if (isScout) {
+      Object.assign(body, {
         organization: form.organization || null,
         searchRegion: form.searchRegion || null,
-      }),
-    });
-    const updated = await fetch("/api/profile").then((r) => r.json());
-    setProfile(updated);
-    setSaving(false);
-    setEditing(false);
+      });
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        setSaveError("La sauvegarde a échoué. Vérifie les champs et réessaie.");
+        return;
+      }
+      const updated = await fetch("/api/profile").then((r) => r.json());
+      setProfile(updated);
+      setEditing(false);
+    } catch {
+      setSaveError("Erreur réseau, réessaie.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddVideo = async () => {
     if (!pendingVideoUrl || !videoTitle.trim()) return;
-    await fetch("/api/videos", {
+    setVideoError(null);
+    const res = await fetch("/api/videos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cloudinaryUrl: pendingVideoUrl, title: videoTitle }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setVideoError(data.error ?? "Impossible de publier la vidéo.");
+      return;
+    }
     const updated = await fetch("/api/profile").then((r) => r.json());
     setProfile(updated);
     setShowVideoForm(false);
@@ -149,8 +194,6 @@ export default function ProfilePage() {
   const sc = profile?.scoutProfile;
   const stats = p?.stats ?? {};
   const videos = p?.videos ?? [];
-  const isPlayer = profile?.role === "PLAYER";
-  const isScout  = profile?.role === "SCOUT" || profile?.role === "AGENT";
 
   return (
     <div className="min-h-screen bg-[var(--surface)] py-10 px-4">
@@ -233,8 +276,8 @@ export default function ProfilePage() {
                 <div className="grid grid-cols-2 gap-4">
                   <Field label="Âge">
                     {editing
-                      ? <input type="number" value={form.age} onChange={(e) => setForm((f) => ({ ...f, age: +e.target.value }))} className={inputCls} />
-                      : <span className="text-[var(--ink)]">{p?.age} ans</span>
+                      ? <input type="number" min={10} max={50} placeholder="Ex: 19" value={form.age || ""} onChange={(e) => setForm((f) => ({ ...f, age: +e.target.value }))} className={inputCls} />
+                      : <span className="text-[var(--ink)]">{p?.age ? `${p.age} ans` : <span className="text-[var(--muted)]">—</span>}</span>
                     }
                   </Field>
                   <Field label="Poste">
@@ -289,6 +332,10 @@ export default function ProfilePage() {
               </>
             )}
           </div>
+
+          {editing && saveError && (
+            <p role="alert" className="mt-6 text-red-400 text-sm bg-red-400/10 px-4 py-2 rounded-lg">{saveError}</p>
+          )}
 
           {editing && (
             <button
@@ -381,6 +428,7 @@ export default function ProfilePage() {
                     onSuccess={(url) => setPendingVideoUrl(url)}
                   />
                 )}
+                {videoError && <p role="alert" className="text-red-400 text-xs">{videoError}</p>}
                 <div className="flex gap-2">
                   <button
                     onClick={() => { setShowVideoForm(false); setVideoTitle(""); setPendingVideoUrl(null); }}

@@ -161,9 +161,9 @@ model Video {
 model Message {
   id         String    @id @default(uuid())
   fromUserId String
-  from       User      @relation("MessageFrom", fields: [fromUserId], references: [id])
+  from       User      @relation("MessageFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
   toUserId   String
-  to         User      @relation("MessageTo", fields: [toUserId], references: [id])
+  to         User      @relation("MessageTo", fields: [toUserId], references: [id], onDelete: Cascade)
 
   content    String
   readAt     DateTime?  // Null = message non lu
@@ -177,9 +177,9 @@ model Message {
 model ScoutRating {
   id        String        @id @default(uuid())
   scoutId   String
-  scout     User          @relation("RatingByScout", fields: [scoutId], references: [id])
+  scout     User          @relation("RatingByScout", fields: [scoutId], references: [id], onDelete: Cascade)
   playerId  String
-  player    PlayerProfile @relation("RatingForPlayer", fields: [playerId], references: [id])
+  player    PlayerProfile @relation("RatingForPlayer", fields: [playerId], references: [id], onDelete: Cascade)
 
   score     Int           // Note de 1 à 10
   comment   String?       // Commentaire privé visible seulement par le scout

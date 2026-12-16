@@ -144,7 +144,7 @@ export default async function DashboardPage() {
               href={href}
               className={`${CARD} p-5 hover:border-[#00A651]/40 transition-all duration-150 cursor-pointer group relative`}
             >
-              {badge && badge > 0 && (
+              {!!badge && badge > 0 && (
                 <span className="absolute top-3 right-3 w-5 h-5 bg-[#00A651] text-white text-[10px] rounded-full flex items-center justify-center font-bold">
                   {badge}
                 </span>

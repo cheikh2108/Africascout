@@ -38,10 +38,17 @@ export async function GET(req: Request) {
       return true;
     });
 
-    return NextResponse.json({ conversations });
+    return NextResponse.json({ conversations, myId: me.id });
   }
 
   // Avec paramètre "with" — retourne tous les messages de la conversation
+  // + l'interlocuteur, pour afficher son nom même sans message échangé
+  const withUser = await prisma.user.findUnique({
+    where:  { id: withUserId },
+    select: { id: true, fullName: true, avatarUrl: true },
+  });
+  if (!withUser) return NextResponse.json({ error: "Utilisateur introuvable" }, { status: 404 });
+
   const messages = await prisma.message.findMany({
     where: {
       OR: [
@@ -61,7 +68,7 @@ export async function GET(req: Request) {
     data:  { readAt: new Date() },
   });
 
-  return NextResponse.json({ messages, myId: me.id });
+  return NextResponse.json({ messages, myId: me.id, withUser });
 }
 
 // POST /api/messages — envoie un message
@@ -80,6 +87,10 @@ export async function POST(req: Request) {
 
   const me = await prisma.user.findUnique({ where: { clerkId } });
   if (!me) return NextResponse.json({ error: "Utilisateur introuvable" }, { status: 404 });
+
+  if (result.data.toUserId === me.id) {
+    return NextResponse.json({ error: "Impossible de s'écrire à soi-même" }, { status: 400 });
+  }
 
   // Vérification que le destinataire existe
   const recipient = await prisma.user.findUnique({ where: { id: result.data.toUserId } });
