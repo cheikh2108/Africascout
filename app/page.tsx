@@ -21,7 +21,7 @@ export default function HomePage() {
                   Connexion
                 </button>
               </SignInButton>
-              <SignUpButton mode="redirect">
+              <SignUpButton mode="redirect" forceRedirectUrl="/onboarding">
                 <button className="px-4 py-1.5 text-sm bg-[#00A651] text-white rounded-lg hover:bg-green-600 transition-colors duration-150 font-semibold cursor-pointer">
                   S'inscrire
                 </button>
@@ -58,7 +58,7 @@ export default function HomePage() {
 
         <Show when="signed-out">
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <SignUpButton mode="redirect">
+            <SignUpButton mode="redirect" forceRedirectUrl="/onboarding">
               <button className="flex items-center justify-center gap-2 px-8 py-4 bg-[#00A651] text-white rounded-xl font-bold text-lg hover:bg-green-600 transition-colors duration-150 cursor-pointer">
                 Créer mon profil gratuit <ArrowRight size={20} />
               </button>
@@ -197,7 +197,7 @@ export default function HomePage() {
           Rejoins AfricaScout gratuitement et montre ton talent aux recruteurs africains et européens.
         </p>
         <Show when="signed-out">
-          <SignUpButton mode="redirect">
+          <SignUpButton mode="redirect" forceRedirectUrl="/onboarding">
             <button className="px-10 py-4 bg-[#00A651] text-white rounded-xl font-bold text-lg hover:bg-green-600 transition-colors duration-150 cursor-pointer">
               Commencer gratuitement →
             </button>

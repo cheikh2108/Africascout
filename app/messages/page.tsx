@@ -54,6 +54,7 @@ function MessagesContent() {
   const [input,         setInput]         = useState("");
   const [sending,       setSending]       = useState(false);
   const [loadingConvs,  setLoadingConvs]  = useState(true);
+  const activeUserId = activeUser?.id ?? null;
   const bottomRef = useRef<HTMLDivElement>(null);
   const pollRef   = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -61,6 +62,7 @@ function MessagesContent() {
     const res  = await fetch("/api/messages");
     const data = await res.json();
     setConversations(data.conversations ?? []);
+    if (data.myId) setMyId(data.myId);
     setLoadingConvs(false);
   }, []);
 
@@ -68,7 +70,16 @@ function MessagesContent() {
     const res  = await fetch(`/api/messages?with=${userId}`);
     const data = await res.json();
     setMessages(data.messages ?? []);
-    setMyId(data.myId ?? null);
+    if (data.myId) setMyId(data.myId);
+    // Complète le nom et l'avatar quand la conversation est ouverte depuis un profil (?with=)
+    if (data.withUser) {
+      setActiveUser((current) =>
+        current && current.id === data.withUser.id &&
+        (current.fullName !== data.withUser.fullName || current.avatarUrl !== data.withUser.avatarUrl)
+          ? data.withUser
+          : current
+      );
+    }
   }, []);
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
@@ -81,11 +92,11 @@ function MessagesContent() {
 
   useEffect(() => {
     if (pollRef.current) clearInterval(pollRef.current);
-    if (!activeUser) return;
-    loadMessages(activeUser.id);
-    pollRef.current = setInterval(() => loadMessages(activeUser.id), 3000);
+    if (!activeUserId) return;
+    loadMessages(activeUserId);
+    pollRef.current = setInterval(() => loadMessages(activeUserId), 3000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [activeUser, loadMessages]);
+  }, [activeUserId, loadMessages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });

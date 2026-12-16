@@ -52,8 +52,11 @@ export async function POST(req: Request) {
     const fullName = [first_name, last_name].filter(Boolean).join(" ") || "Utilisateur";
 
     // Création du User en base — rôle par défaut PLAYER, changeable à l'onboarding
-    await prisma.user.create({
-      data: {
+    // upsert : l'onboarding a pu créer le User avant l'arrivée du webhook
+    await prisma.user.upsert({
+      where:  { clerkId: id },
+      update: { email, avatarUrl: image_url || null },
+      create: {
         clerkId:   id,
         email,
         fullName,
